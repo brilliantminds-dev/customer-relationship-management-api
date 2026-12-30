@@ -56,7 +56,6 @@ components:
         type: string
         enum: [application/json]
 
-
     ContentTypeHeader:
       name: Content-Type
       in: header
@@ -65,7 +64,6 @@ components:
       schema:
         type: string
         enum: [application/json]
-
 
     ClientIdHeader:
       name: Client-Id
@@ -78,7 +76,6 @@ components:
           - CRM-ADMIN
           - CRM USER
           - CRM_READ_ONLY
-      example: CRM-ADMIN
 
     UserId:
       name: user_id
@@ -88,7 +85,8 @@ components:
       schema:
         type: string
         format: uuid
-      example: 1e305377-0fd7-4985-9ebc-d97733e6f71f
+        examples:
+          - 1e305377-0fd7-4985-9ebc-d97733e6f71f
 
     CategoryId:
       name: category_id
@@ -100,7 +98,8 @@ components:
       schema:
         type: string
         format: uuid
-      example: 12c6f814-a7ff-4c4f-a769-bae422920e52
+        examples:
+          - 12c6f814-a7ff-4c4f-a769-bae422920e52
 
   # ── Schemas ────────────────────────────────────────────────────────────────
   schemas:
@@ -114,11 +113,13 @@ components:
           format: uuid
           readOnly: true
           description: Server-assigned UUID.
-          example: 9f4e6b2a-1234-4c8f-b5de-000000000001
+          examples:
+            - 9f4e6b2a-1234-4c8f-b5de-000000000001
         username:
           type: string
           description: Unique username.
-          example: javar
+          examples:
+            - javar
         password:
           type: string
           description: |
@@ -126,17 +127,20 @@ components:
             Never returned in responses.
           writeOnly: true
           minLength: 8
-          example: "temp123!@#"
+          examples:
+            - "temp123!@#"
         createdAt:
           type: string
           format: date
           readOnly: true
-          example: "2025-01-15"
+          examples:
+            - "2025-01-15"
         updatedAt:
           type: string
           format: date
           readOnly: true
-          example: "2025-01-15"
+          examples:
+            - "2025-01-15"
       required:
         - username
         - password
@@ -148,14 +152,16 @@ components:
         username:
           type: string
           description: Unique username for the new account.
-          example: javar
+          examples:
+            - javar
         password:
           type: string
           description: |
             Must be at least 8 characters and contain at least two special
             characters from the set `!@#$%^&*`.
           minLength: 8
-          example: "temp123!@#"
+          examples:
+            - "temp123!@#"
       required:
         - username
         - password
@@ -166,10 +172,12 @@ components:
       properties:
         username:
           type: string
-          example: javar
+          examples:
+            - javar
         password:
           type: string
-          example: "temp123!@#"
+          examples:
+            - "temp123!@#"
       required:
         - username
         - password
@@ -181,7 +189,8 @@ components:
         token:
           type: string
           description: Signed HS256 JWT valid for 24 hours.
-          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+          examples:
+            - eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 
     Contact:
       type: object
@@ -191,21 +200,26 @@ components:
           type: string
           format: uuid
           readOnly: true
-          example: 7a3c1f00-dead-beef-cafe-000000000002
+          examples:
+            - 7a3c1f00-dead-beef-cafe-000000000002
         name:
           type: string
-          example: Javar Harris
+          examples:
+            - Javar Harris
         phone:
           type: string
-          example: "804-455-1234"
+          examples:
+            - "804-455-1234"
         email:
           type: string
           format: email
-          example: jharris@gmail.com
+          examples:
+            - jharris@gmail.com
         contact_type:
           type: string
           description: Free-text category label (e.g. "personal", "work").
-          example: personal
+          examples:
+            - personal
       required:
         - name
         - phone
@@ -220,14 +234,17 @@ components:
         properties:
           name:
             type: string
-            example: Javar Harris
+            examples:
+              - Javar Harris
           phone:
             type: string
-            example: "804-455-1234"
+            examples:
+              - "804-455-1234"
           email:
             type: string
             format: email
-            example: jharris@gmail.com
+            examples:
+              - jharris@gmail.com
 
     EmailTemplate:
       type: object
@@ -237,19 +254,23 @@ components:
           type: string
           format: uuid
           readOnly: true
-          example: b1e2c3d4-0000-4abc-9999-000000000003
+          examples:
+            - b1e2c3d4-0000-4abc-9999-000000000003
         template_name:
           type: string
           description: Unique name used to reference this template.
-          example: greeting_email_template
+          examples:
+            - greeting_email_template
         subject:
           type: string
           description: Email subject line. Supports `{name}` placeholder.
-          example: "Follow up - {name}"
+          examples:
+            - "Follow up - {name}"
         body:
           type: string
           description: Email body. Supports `{name}` and `{company_name}` placeholders.
-          example: "Hello {name}, Thank you for contacting us at {company_name}."
+          examples:
+            - "Hello {name}, Thank you for contacting us at {company_name}."
       required:
         - template_name
         - subject
@@ -263,7 +284,8 @@ components:
       properties:
         error:
           type: string
-          example: invalid header values
+          examples:
+            - invalid header values
 
     ValidationErrorResponse:
       type: object
@@ -273,9 +295,8 @@ components:
           type: array
           items:
             type: string
-          example:
-            - Username cannot be null
-            - Password must be at least 8 characters
+          examples:
+            - [Username cannot be null, Password must be at least 8 characters]
 
     LoginValidationErrorResponse:
       type: object
@@ -284,18 +305,20 @@ components:
           type: array
           items:
             type: string
-          example:
-            - Username must not be blank
+          examples:
+            - [Username must not be blank]
 
     SuccessResponse:
       type: object
       properties:
         success:
           type: boolean
-          example: true
+          examples:
+            - true
         message:
           type: string
-          example: contact created
+          examples:
+            - contact created
 
     HealthResponse:
       type: object
@@ -303,7 +326,8 @@ components:
         status:
           type: string
           enum: [UP]
-          example: UP
+          examples:
+            - UP
 
 # ── Paths ─────────────────────────────────────────────────────────────────────
 paths:
@@ -325,8 +349,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
-              example:
-                status: UP
+              examples:
+                up:
+                  summary: Service running
+                  value:
+                    status: UP
 
   # ── Users ───────────────────────────────────────────────────────────────────
   /crm-platform-management-api/create-user:
@@ -353,9 +380,12 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/CreateUserRequest"
-            example:
-              username: javar
-              password: "temp123!@#"
+            examples:
+              new_user:
+                summary: Valid new user
+                value:
+                  username: javar
+                  password: "temp123!@#"
       responses:
         "201":
           description: User created successfully. No response body.
@@ -407,9 +437,12 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/AuthLoginRequest"
-            example:
-              username: javar
-              password: "temp123!@#"
+            examples:
+              credentials:
+                summary: Valid credentials
+                value:
+                  username: javar
+                  password: "temp123!@#"
       responses:
         "200":
           description: Authentication successful.
@@ -417,8 +450,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AuthLoginResponse"
-              example:
-                token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+              examples:
+                token_issued:
+                  summary: JWT returned
+                  value:
+                    token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
         "400":
           description: Missing fields or wrong credentials.
           content:
@@ -460,11 +496,14 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/Contact"
-            example:
-              name: Javar Harris
-              phone: "804-455-1234"
-              email: jharris@gmail.com
-              contact_type: personal
+            examples:
+              new_contact:
+                summary: Personal contact
+                value:
+                  name: Javar Harris
+                  phone: "804-455-1234"
+                  email: jharris@gmail.com
+                  contact_type: personal
       responses:
         "201":
           description: Contact created successfully.
@@ -472,17 +511,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
-              example:
-                success: true
-                message: contact created
+              examples:
+                created:
+                  summary: Contact saved
+                  value:
+                    success: true
+                    message: contact created
         "400":
           description: Invalid headers or missing required fields.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-              example:
-                error: "Name, Phone, Email is required"
+              examples:
+                missing_fields:
+                  summary: Required fields absent
+                  value:
+                    error: "Name, Phone, Email is required"
         "500":
           description: Unexpected datastore error.
           content:
@@ -506,21 +551,27 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContactListResponse"
-              example:
-                - name: Javar Harris
-                  phone: "804-455-1234"
-                  email: jharris@gmail.com
-                - name: Javante Harris
-                  phone: "804-455-1234"
-                  email: jharris2@gmail.com
+              examples:
+                contact_list:
+                  summary: Two contacts returned
+                  value:
+                    - name: Javar Harris
+                      phone: "804-455-1234"
+                      email: jharris@gmail.com
+                    - name: Javante Harris
+                      phone: "804-455-5678"
+                      email: jharris2@gmail.com
         "404":
           description: No contacts found for this user.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-              example:
-                error: no contacts found for this user
+              examples:
+                not_found:
+                  summary: No contacts
+                  value:
+                    error: no contacts found for this user
 
   # ── Email Templates ──────────────────────────────────────────────────────────
   /crm-platform-management-api/{user_id}/email/email-templates:
@@ -545,10 +596,13 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/EmailTemplate"
-            example:
-              template_name: greeting_email_template
-              subject: "Follow up - {name}"
-              body: "Hello {name}, Thank you for contacting us at {company_name}."
+            examples:
+              greeting_template:
+                summary: Greeting email template
+                value:
+                  template_name: greeting_email_template
+                  subject: "Follow up - {name}"
+                  body: "Hello {name}, Thank you for contacting us at {company_name}."
       responses:
         "201":
           description: Email template created successfully.
@@ -556,17 +610,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
-              example:
-                success: true
-                message: email template created for user
+              examples:
+                created:
+                  summary: Template saved
+                  value:
+                    success: true
+                    message: email template created for user
         "400":
           description: Invalid headers or missing template fields.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-              example:
-                error: "Template_Name, Subject, Body must be valid"
+              examples:
+                missing_fields:
+                  summary: Required fields absent
+                  value:
+                    error: "Template_Name, Subject, Body must be valid"
         "500":
           description: Unexpected datastore error.
           content:
