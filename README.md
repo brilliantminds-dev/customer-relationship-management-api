@@ -53,6 +53,7 @@ curl --cacert certs/server.crt https://localhost:8443/crm-platform-management-ap
 
 The Dockerfile copies `certs/server.crt` into the Alpine trust store and runs `update-ca-certificates` so the container trusts the cert for any outbound TLS calls it makes.
 
+
 ---
 
 ## Prerequisites
@@ -154,6 +155,8 @@ Every handler starts a child span and records a structured event at each signifi
 ---
 
 ## API Definition
+
+[![View Interactive Docs](https://shields.io)](https://github.com/brilliantminds-dev/customer-relationship-management-api/blob/main/openapi.yaml)
 
 The full API is described in **[`openapi.yaml`](./openapi.yaml)** (OpenAPI 3.1).
 
