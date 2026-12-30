@@ -1,0 +1,190 @@
+version: "3"
+
+# Taskfile for CRM API — builds, tests, pre-commit, Docker, and OTel stack.
+# Install Task: https://taskfile.dev/installation/
+
+vars:
+  APP_NAME: crm-api
+  IMAGE_NAME: crm-api
+  CONTAINER_NAME: crm-api-local
+  PORT: "8443"
+
+tasks:
+
+  # ─── Default ──────────────────────────────────────────────────────────────
+  default:
+    desc: List all available tasks
+    cmds:
+      - task --list
+
+  # ─── Go ───────────────────────────────────────────────────────────────────
+  run:
+    desc: Run the API locally (requires a running OTel collector on :4318)
+    cmds:
+      - go run cmd/api/main.go
+
+  build:
+    desc: Compile the binary to bin/crm-api
+    cmds:
+      - go build -o bin/{{.APP_NAME}} ./cmd/api/...
+
+  test:
+    desc: Run all unit tests with verbose output
+    cmds:
+      - go test -v -count=1 ./...
+
+  fmt:
+    desc: Format Go source files with gofmt
+    cmds:
+      - gofmt -w .
+
+  imports:
+    desc: Organize and format imports with goimports
+    cmds:
+      - goimports -w .
+
+  vuln:
+    desc: Scan for known vulnerabilities with govulncheck
+    cmds:
+      - govulncheck ./...
+
+  sec:
+    desc: Run static security analysis with gosec
+    cmds:
+      - gosec ./...
+
+  # ─── Pre-commit ───────────────────────────────────────────────────────────
+  install-precommit:
+    desc: Install pre-commit via pip3 if it is not already on PATH
+    cmds:
+      - |
+        if ! command -v pre-commit &>/dev/null; then
+          echo "pre-commit not found — installing via pip3..."
+          pip3 install --user pre-commit
+          USER_BIN="$(python3 -m site --user-base)/bin"
+          export PATH="$PATH:$USER_BIN"
+          if ! grep -q "$USER_BIN" ~/.zshrc 2>/dev/null; then
+            echo "export PATH=\"\$PATH:$USER_BIN\"" >> ~/.zshrc
+            echo "Added $USER_BIN to ~/.zshrc"
+          fi
+          echo "pre-commit installed: $(pre-commit --version)"
+        else
+          echo "pre-commit already installed: $(pre-commit --version)"
+        fi
+
+  precommit-install-hooks:
+    desc: Install git hook scripts from .pre-commit-config.yaml
+    deps: [install-precommit]
+    cmds:
+      - pre-commit install
+
+  precommit-run:
+    desc: Run all pre-commit hooks against every file
+    deps: [install-precommit]
+    cmds:
+      - |
+        USER_BIN="$(python3 -m site --user-base)/bin"
+        export PATH="$PATH:$USER_BIN"
+        pre-commit run --all-files
+
+  precommit:
+    desc: Install pre-commit, wire up git hooks, then run all hooks
+    cmds:
+      - task: install-precommit
+      - task: precommit-install-hooks
+      - task: precommit-run
+
+  # ─── Docker (single container) ────────────────────────────────────────────
+  docker-check:
+    desc: Verify Docker is installed and the daemon is running
+    internal: true   # called by other tasks, not listed
+    cmds:
+      - |
+        if ! command -v docker &>/dev/null; then
+          echo "ERROR: Docker is not installed. Install Docker Desktop from https://www.docker.com/products/docker-desktop/"
+          exit 1
+        fi
+        if ! docker info &>/dev/null; then
+          echo "ERROR: Docker daemon is not running. Start Docker Desktop and try again."
+          exit 1
+        fi
+        echo "Docker OK: $(docker version --format '{{.Server.Version}}' 2>/dev/null)"
+
+  docker-build:
+    desc: Build the CRM API Docker image
+    deps: [docker-check]
+    cmds:
+      - docker build -t {{.IMAGE_NAME}}:latest .
+
+  docker-run:
+    desc: Run the CRM API container locally on port {{.PORT}}
+    deps: [docker-check]
+    cmds:
+      - |
+        docker rm -f {{.CONTAINER_NAME}} 2>/dev/null || true
+        docker run -d \
+          --name {{.CONTAINER_NAME}} \
+          -p {{.PORT}}:{{.PORT}} \
+          -e OTEL_ENDPOINT=localhost:4318 \
+          {{.IMAGE_NAME}}:latest
+        echo "Container '{{.CONTAINER_NAME}}' running — https://localhost:{{.PORT}}"
+
+  docker-stop:
+    desc: Stop and remove the CRM API container
+    cmds:
+      - docker rm -f {{.CONTAINER_NAME}} || true
+
+  docker-logs:
+    desc: Tail logs from the running CRM API container
+    cmds:
+      - docker logs -f {{.CONTAINER_NAME}}
+
+  docker-up:
+    desc: Build the image then start the container
+    cmds:
+      - task: docker-build
+      - task: docker-run
+
+  # ─── Docker Compose (full OTel stack) ─────────────────────────────────────
+  # Brings up: crm-api + otel-collector + otel-desktop-viewer
+  #
+  # After `compose-up`:
+  #   API         → https://localhost:8443
+  #   Collector   → localhost:4318 (OTLP HTTP)
+  #   Trace UI    → http://localhost:7777
+
+  compose-up:
+    desc: |
+      Build the CRM API image and start the full stack
+      (crm-api + otel-collector + otel-desktop-viewer)
+    deps: [docker-check]
+    cmds:
+      - |
+        echo "Building CRM API image..."
+        docker compose build crm-api
+        echo "Starting all services..."
+        docker compose up -d
+        echo ""
+        echo "Stack is up:"
+        echo "  API              → https://localhost:8443"
+        echo "  OTLP collector   → localhost:4318 (HTTP) / localhost:4317 (gRPC)"
+        echo "  Trace viewer     → http://localhost:7777"
+
+  compose-down:
+    desc: Stop and remove all Compose services and their networks
+    deps: [docker-check]
+    cmds:
+      - docker compose down
+      - echo "All services stopped."
+
+  compose-logs:
+    desc: Tail logs from all running Compose services
+    deps: [docker-check]
+    cmds:
+      - docker compose logs -f
+
+  compose-restart:
+    desc: Restart all Compose services
+    cmds:
+      - task: compose-down
+      - task: compose-up

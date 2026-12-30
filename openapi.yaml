@@ -1,0 +1,575 @@
+openapi: "3.1.0"
+
+info:
+  title: CRM Platform Management API
+  version: "1.0.0"
+  description: |
+    RESTful HTTPS API for managing CRM users, contacts, and email templates.
+
+    **Transport:** All endpoints are served over TLS on port **8443**.
+    Self-signed certificates are used for local development (pass `-k` to curl
+    or supply `--cacert certs/server.crt`).
+
+    **Authentication:** A valid JWT returned by `/auth/login` is not yet
+    enforced at the route level in this version, but the `Client-Id` header
+    is required on every request to identify the calling client tier.
+
+  contact:
+    name: CRM Platform Team
+  license:
+    name: MIT
+
+servers:
+  - url: https://localhost:8443
+    description: Local development (self-signed TLS)
+
+# ── Shared security header ────────────────────────────────────────────────────
+# Every endpoint requires Accept, Content-Type, and Client-Id headers.
+# These are documented per-operation via the `parameters` list rather than a
+# global securityScheme because Client-Id is an enum, not a bearer token.
+
+# ── Tags ─────────────────────────────────────────────────────────────────────
+tags:
+  - name: Health
+    description: Service liveness probe
+  - name: Users
+    description: CRM platform user provisioning
+  - name: Auth
+    description: Authentication and JWT issuance
+  - name: Contacts
+    description: Contact management per CRM user
+  - name: Email Templates
+    description: Reusable email template management
+
+# ── Reusable components ───────────────────────────────────────────────────────
+components:
+
+  # ── Parameters ─────────────────────────────────────────────────────────────
+  parameters:
+
+    AcceptHeader:
+      name: Accept
+      in: header
+      required: true
+      description: Must be `application/json`.
+      schema:
+        type: string
+        enum: [application/json]
+      example: application/json
+
+    ContentTypeHeader:
+      name: Content-Type
+      in: header
+      required: true
+      description: Must be `application/json`.
+      schema:
+        type: string
+        enum: [application/json]
+      example: application/json
+
+    ClientIdHeader:
+      name: Client-Id
+      in: header
+      required: true
+      description: Identifies the calling client tier. Must be one of the recognised values.
+      schema:
+        type: string
+        enum:
+          - CRM-ADMIN
+          - CRM USER
+          - CRM_READ_ONLY
+      example: CRM-ADMIN
+
+    UserId:
+      name: user_id
+      in: path
+      required: true
+      description: UUID of the CRM user that owns the resource.
+      schema:
+        type: string
+        format: uuid
+      example: 1e305377-0fd7-4985-9ebc-d97733e6f71f
+
+    CategoryId:
+      name: category_id
+      in: query
+      required: false
+      description: |
+        UUID of the contact category to filter results.
+        Omit to return all contacts for the user.
+      schema:
+        type: string
+        format: uuid
+      example: 12c6f814-a7ff-4c4f-a769-bae422920e52
+
+  # ── Schemas ────────────────────────────────────────────────────────────────
+  schemas:
+
+    CRMUser:
+      type: object
+      description: A registered CRM platform user.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: Server-assigned UUID.
+          example: 9f4e6b2a-1234-4c8f-b5de-000000000001
+        username:
+          type: string
+          description: Unique username.
+          example: javar
+        password:
+          type: string
+          description: |
+            Plaintext password supplied on creation. Stored as a bcrypt hash.
+            Never returned in responses.
+          writeOnly: true
+          minLength: 8
+          example: "temp123!@#"
+        createdAt:
+          type: string
+          format: date
+          readOnly: true
+          example: "2025-01-15"
+        updatedAt:
+          type: string
+          format: date
+          readOnly: true
+          example: "2025-01-15"
+      required:
+        - username
+        - password
+
+    CreateUserRequest:
+      type: object
+      description: Request body for creating a new CRM user.
+      properties:
+        username:
+          type: string
+          description: Unique username for the new account.
+          example: javar
+        password:
+          type: string
+          description: |
+            Must be at least 8 characters and contain at least two special
+            characters from the set `!@#$%^&*`.
+          minLength: 8
+          example: "temp123!@#"
+      required:
+        - username
+        - password
+
+    AuthLoginRequest:
+      type: object
+      description: Credentials submitted to the login endpoint.
+      properties:
+        username:
+          type: string
+          example: javar
+        password:
+          type: string
+          example: "temp123!@#"
+      required:
+        - username
+        - password
+
+    AuthLoginResponse:
+      type: object
+      description: JWT returned on successful authentication.
+      properties:
+        token:
+          type: string
+          description: Signed HS256 JWT valid for 24 hours.
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+
+    Contact:
+      type: object
+      description: A person or organisation stored against a CRM user's account.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          example: 7a3c1f00-dead-beef-cafe-000000000002
+        name:
+          type: string
+          example: Javar Harris
+        phone:
+          type: string
+          example: "804-455-1234"
+        email:
+          type: string
+          format: email
+          example: jharris@gmail.com
+        contact_type:
+          type: string
+          description: Free-text category label (e.g. "personal", "work").
+          example: personal
+      required:
+        - name
+        - phone
+        - email
+        - contact_type
+
+    ContactListResponse:
+      type: array
+      description: List of contacts for a CRM user.
+      items:
+        type: object
+        properties:
+          name:
+            type: string
+            example: Javar Harris
+          phone:
+            type: string
+            example: "804-455-1234"
+          email:
+            type: string
+            format: email
+            example: jharris@gmail.com
+
+    EmailTemplate:
+      type: object
+      description: A reusable email template owned by a CRM user.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          example: b1e2c3d4-0000-4abc-9999-000000000003
+        template_name:
+          type: string
+          description: Unique name used to reference this template.
+          example: greeting_email_template
+        subject:
+          type: string
+          description: Email subject line. Supports `{name}` placeholder.
+          example: "Follow up - {name}"
+        body:
+          type: string
+          description: Email body. Supports `{name}` and `{company_name}` placeholders.
+          example: "Hello {name}, Thank you for contacting us at {company_name}."
+      required:
+        - template_name
+        - subject
+        - body
+
+    # ── Error shapes ──────────────────────────────────────────────────────────
+
+    ErrorResponse:
+      type: object
+      description: Single-message error envelope.
+      properties:
+        error:
+          type: string
+          example: invalid header values
+
+    ValidationErrorResponse:
+      type: object
+      description: Multi-field validation error envelope.
+      properties:
+        error:
+          type: array
+          items:
+            type: string
+          example:
+            - Username cannot be null
+            - Password must be at least 8 characters
+
+    LoginValidationErrorResponse:
+      type: object
+      properties:
+        errorDetails:
+          type: array
+          items:
+            type: string
+          example:
+            - Username must not be blank
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: contact created
+
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [UP]
+          example: UP
+
+# ── Paths ─────────────────────────────────────────────────────────────────────
+paths:
+
+  # ── Health ──────────────────────────────────────────────────────────────────
+  /crm-platform-management-api/admin/health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Liveness check
+      description: |
+        Returns `{"status":"UP"}` when the service is running.
+        Used by load balancers and Kubernetes liveness probes.
+        Does **not** require the standard request headers.
+      responses:
+        "200":
+          description: Service is up.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: UP
+
+  # ── Users ───────────────────────────────────────────────────────────────────
+  /crm-platform-management-api/create-user:
+    post:
+      tags: [Users]
+      operationId: createCRMUser
+      summary: Create a CRM user
+      description: |
+        Provisions a new CRM platform account.
+
+        **Password rules:**
+        - Minimum 8 characters
+        - At least two special characters from `!@#$%^&*`
+
+        Returns `400` with a list of validation errors if the rules are not met,
+        or if the username already exists.
+      parameters:
+        - $ref: "#/components/parameters/AcceptHeader"
+        - $ref: "#/components/parameters/ContentTypeHeader"
+        - $ref: "#/components/parameters/ClientIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+            example:
+              username: javar
+              password: "temp123!@#"
+      responses:
+        "201":
+          description: User created successfully. No response body.
+        "400":
+          description: Validation failure or duplicate username.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ValidationErrorResponse"
+                  - $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                validation:
+                  summary: Password too short
+                  value:
+                    error:
+                      - Password must be at least 8 characters
+                      - Password must have two special characters
+                duplicate:
+                  summary: Username taken
+                  value:
+                    error: User already exists
+        "500":
+          description: Unexpected datastore error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # ── Auth ────────────────────────────────────────────────────────────────────
+  /crm-platform-management-api/auth/login:
+    post:
+      tags: [Auth]
+      operationId: authLogin
+      summary: Authenticate and obtain a JWT
+      description: |
+        Verifies the supplied username and password against the database.
+        On success returns a signed HS256 JWT valid for **24 hours**.
+
+        Include the token in future requests as a Bearer token or store it
+        client-side as needed.
+      parameters:
+        - $ref: "#/components/parameters/AcceptHeader"
+        - $ref: "#/components/parameters/ContentTypeHeader"
+        - $ref: "#/components/parameters/ClientIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthLoginRequest"
+            example:
+              username: javar
+              password: "temp123!@#"
+      responses:
+        "200":
+          description: Authentication successful.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthLoginResponse"
+              example:
+                token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        "400":
+          description: Missing fields or wrong credentials.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/LoginValidationErrorResponse"
+                  - $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                missing_fields:
+                  summary: Empty username
+                  value:
+                    errorDetails:
+                      - Username must not be blank
+                wrong_credentials:
+                  summary: Wrong password
+                  value:
+                    error: "login failed. username/password incorrect"
+
+  # ── Contacts ────────────────────────────────────────────────────────────────
+  /crm-platform-management-api/{user_id}/contacts:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+      - $ref: "#/components/parameters/AcceptHeader"
+      - $ref: "#/components/parameters/ContentTypeHeader"
+      - $ref: "#/components/parameters/ClientIdHeader"
+
+    post:
+      tags: [Contacts]
+      operationId: createContact
+      summary: Create a contact
+      description: |
+        Creates a new contact and associates it with the given CRM user.
+        If the `contact_type` category does not yet exist it is created
+        automatically.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Contact"
+            example:
+              name: Javar Harris
+              phone: "804-455-1234"
+              email: jharris@gmail.com
+              contact_type: personal
+      responses:
+        "201":
+          description: Contact created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+              example:
+                success: true
+                message: contact created
+        "400":
+          description: Invalid headers or missing required fields.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: "Name, Phone, Email is required"
+        "500":
+          description: Unexpected datastore error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    get:
+      tags: [Contacts]
+      operationId: getContacts
+      summary: List contacts
+      description: |
+        Returns all contacts for the given CRM user.
+        Optionally filter by contact category using the `category_id` query parameter.
+      parameters:
+        - $ref: "#/components/parameters/CategoryId"
+      responses:
+        "200":
+          description: Contact list (may be empty).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactListResponse"
+              example:
+                - name: Javar Harris
+                  phone: "804-455-1234"
+                  email: jharris@gmail.com
+                - name: Javante Harris
+                  phone: "804-455-1234"
+                  email: jharris2@gmail.com
+        "404":
+          description: No contacts found for this user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: no contacts found for this user
+
+  # ── Email Templates ──────────────────────────────────────────────────────────
+  /crm-platform-management-api/{user_id}/email/email-templates:
+    post:
+      tags: [Email Templates]
+      operationId: createEmailTemplate
+      summary: Create an email template
+      description: |
+        Persists a new reusable email template for the given CRM user.
+
+        Template body and subject support the following placeholders:
+        - `{name}` — recipient name
+        - `{company_name}` — your company name
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+        - $ref: "#/components/parameters/AcceptHeader"
+        - $ref: "#/components/parameters/ContentTypeHeader"
+        - $ref: "#/components/parameters/ClientIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailTemplate"
+            example:
+              template_name: greeting_email_template
+              subject: "Follow up - {name}"
+              body: "Hello {name}, Thank you for contacting us at {company_name}."
+      responses:
+        "201":
+          description: Email template created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+              example:
+                success: true
+                message: email template created for user
+        "400":
+          description: Invalid headers or missing template fields.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: "Template_Name, Subject, Body must be valid"
+        "500":
+          description: Unexpected datastore error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"

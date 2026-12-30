@@ -1,0 +1,49 @@
+# OpenTelemetry Collector configuration for local development.
+#
+# Pipeline:
+#   OTLP/HTTP receivers (port 4318) → batch processor → two exporters:
+#     1. debug  — prints spans/metrics to the collector's stdout for quick inspection
+#     2. otlp   — forwards to otel-desktop-viewer on port 4317 (gRPC)
+#
+# The CRM API sends to http://localhost:4318 (or http://otel-collector:4318
+# inside the Docker Compose network).
+
+receivers:
+  otlp:
+    protocols:
+      # Accept OTLP over HTTP — used by the Go SDK's otlptracehttp exporter.
+      http:
+        endpoint: 0.0.0.0:4318
+      # Accept OTLP over gRPC — available for future SDK variants.
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  batch:
+    # Flush every second or when the batch reaches 512 spans/metrics,
+    # whichever comes first.  Keeps latency low during local development.
+    timeout: 1s
+    send_batch_size: 512
+
+exporters:
+  # Print a human-readable summary of every span and metric to stdout.
+  debug:
+    verbosity: detailed
+
+  # Forward to otel-desktop-viewer via gRPC so traces appear in the UI at
+  # http://localhost:7777.
+  otlp/desktop:
+    endpoint: otel-desktop-viewer:4317
+    tls:
+      insecure: true
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug, otlp/desktop]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug]

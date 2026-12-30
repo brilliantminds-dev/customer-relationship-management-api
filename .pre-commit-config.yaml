@@ -1,0 +1,65 @@
+# Pre-commit hook configuration for the CRM API.
+#
+# Hooks run in the order listed below on every `git commit`.
+# Install hooks into the repo:  pre-commit install
+# Run against all files ad-hoc:  pre-commit run --all-files
+#
+# Tool prerequisites (installed automatically by pre-commit's Go mirror hooks):
+#   goimports   — golang.org/x/tools/cmd/goimports
+#   govulncheck — golang.org/x/vuln/cmd/govulncheck
+#   gosec       — github.com/securego/gosec/v2/cmd/gosec
+
+repos:
+
+  # ── Standard file hygiene ────────────────────────────────────────────────
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace      # strip trailing whitespace
+      - id: end-of-file-fixer        # ensure files end with a newline
+      - id: check-merge-conflict     # catch unresolved merge-conflict markers
+      - id: check-yaml               # validate YAML syntax (Taskfile, this file)
+      - id: check-added-large-files  # warn on accidentally committed large blobs
+
+  # ── Go formatting & import organization ─────────────────────────────────
+  - repo: https://github.com/dnephin/pre-commit-golang
+    rev: v0.5.1
+    hooks:
+      # gofmt — canonical Go formatter; fails if any file needs reformatting.
+      - id: go-fmt
+
+      # goimports — formats code AND organises import blocks (stdlib first,
+      # then third-party, then local).  Requires goimports on PATH.
+      - id: go-imports
+        args: [-w]
+
+  # ── Security analysis (gosec) ────────────────────────────────────────────
+  # gosec scans Go AST for common security issues (SQL injection, weak crypto,
+  # hardcoded credentials, etc.).
+  - repo: https://github.com/securego/gosec
+    rev: v2.21.4
+    hooks:
+      - id: gosec
+        args:
+          - -exclude-dir=internal/mocks  # skip generated mock code
+          - ./...
+
+  # ── Vulnerability scanning (govulncheck) ─────────────────────────────────
+  # govulncheck checks the module's dependency graph against the Go
+  # vulnerability database (vuln.go.dev).  Only reachable vulnerabilities
+  # (call-graph analysis) are reported.
+  - repo: https://github.com/golang/vuln
+    rev: v1.1.3
+    hooks:
+      - id: govulncheck
+
+  # ── Unit tests ───────────────────────────────────────────────────────────
+  # Run the full test suite as part of every commit to catch regressions early.
+  - repo: local
+    hooks:
+      - id: go-unit-tests
+        name: Go unit tests
+        language: system
+        entry: go test -v -count=1 ./...
+        types: [go]
+        pass_filenames: false

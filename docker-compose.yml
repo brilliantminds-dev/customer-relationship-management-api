@@ -1,0 +1,67 @@
+# Docker Compose for local CRM API development.
+#
+# Services:
+#   crm-api            — the Go API (HTTPS :8443)
+#   otel-collector     — OpenTelemetry Collector (OTLP HTTP :4318, gRPC :4317)
+#   otel-desktop-viewer — browser UI for traces at http://localhost:7777
+#
+# Start everything:  task compose-up
+# Stop everything:   task compose-down
+
+services:
+
+  # ── OpenTelemetry Collector ────────────────────────────────────────────────
+  # Receives OTLP/HTTP from the API, batches spans, and forwards them to the
+  # desktop viewer.  Also prints a detailed trace summary to stdout.
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.104.0
+    container_name: otel-collector
+    command: ["--config=/etc/otel/config.yaml"]
+    volumes:
+      # Mount the collector config from the project root.
+      - ./otel-collector-config.yaml:/etc/otel/config.yaml:ro
+    ports:
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP  ← the CRM API sends here
+      - "8888:8888"   # Collector internal metrics (Prometheus scrape endpoint)
+    networks:
+      - crm-net
+    restart: unless-stopped
+
+  # ── OTel Desktop Viewer ───────────────────────────────────────────────────
+  # Lightweight in-browser trace explorer.
+  # Open http://localhost:7777 to view traces after the API receives requests.
+  otel-desktop-viewer:
+    image: ghcr.io/CtrlSpice/otel-desktop-viewer:latest
+    container_name: otel-desktop-viewer
+    ports:
+      - "7777:7777"   # browser UI
+      - "4319:4317"   # gRPC OTLP receiver inside the container (mapped to 4319 externally)
+    networks:
+      - crm-net
+    restart: unless-stopped
+    depends_on:
+      - otel-collector
+
+  # ── CRM API ───────────────────────────────────────────────────────────────
+  # Built from the local Dockerfile.  TLS is terminated inside the container
+  # using the self-signed certs in certs/.
+  crm-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: crm-api
+    ports:
+      - "8443:8443"
+    environment:
+      # Point the OTel SDK at the collector inside the Compose network.
+      - OTEL_ENDPOINT=otel-collector:4318
+    networks:
+      - crm-net
+    depends_on:
+      - otel-collector
+    restart: unless-stopped
+
+networks:
+  crm-net:
+    driver: bridge
