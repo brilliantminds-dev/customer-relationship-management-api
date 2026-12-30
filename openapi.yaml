@@ -55,7 +55,7 @@ components:
       schema:
         type: string
         enum: [application/json]
-      example: application/json
+
 
     ContentTypeHeader:
       name: Content-Type
@@ -65,7 +65,7 @@ components:
       schema:
         type: string
         enum: [application/json]
-      example: application/json
+
 
     ClientIdHeader:
       name: Client-Id

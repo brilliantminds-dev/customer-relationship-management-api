@@ -156,7 +156,7 @@ Every handler starts a child span and records a structured event at each signifi
 
 ## API Definition
 
-[![View Interactive Docs](https://shields.io)](https://github.com/brilliantminds-dev/customer-relationship-management-api/blob/main/openapi.yaml)
+[![View Interactive Docs](https://img.shields.io/badge/View_Interactive_Docs-85EA2D?style=for-the-badge&logo=swagger&logoColor=black)](https://editor.swagger.io?url=https://raw.githubusercontent.com/brilliantminds-dev/customer-relationship-management-api/refs/heads/main/openapi.yaml)
 
 The full API is described in **[`openapi.yaml`](./openapi.yaml)** (OpenAPI 3.1).
 
